@@ -33,7 +33,7 @@ export default {
   methods: {
     async login() {
       try {
-        const res = await axios.post("http://localhost/project_MK/php_api/login.php", {
+        const res = await axios.post("http://localhost/project_MKshop/php_api/login.php", {
           username: this.username,
           password: this.password,
         });

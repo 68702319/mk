@@ -15,6 +15,14 @@
         <input type="number" v-model="product.stock" class="form-control" placeholder="จำนวน" required />
       </div>
       <div class="mb-2">
+        <select v-model="product.category_id" class="form-select" required>
+          <option disabled value="">-- เลือกหมวดหมู่สินค้า --</option>
+          <option v-for="category in categories" :key="category.category_id" :value="category.category_id">
+            {{ category.category_name }}
+          </option>
+        </select>
+      </div>
+      <div class="mb-2">
      <!-- ใช้ @change อ่านไฟล์ -->
         <input type="file" @change="onFileChange" ref="fileInput" required />
       </div>
@@ -41,10 +49,24 @@ export default {
         description: "",
         price: "",
         stock: "",
+        category_id: "",
         image: null, // เก็บไฟล์ object
       },
+      categories: [],
       message: "",
     };
+  },
+  async mounted() {
+    try {
+      const response = await fetch("http://localhost/project_MKshop/php_api/show_categories.php");
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "ไม่สามารถโหลดหมวดหมู่สินค้าได้");
+      }
+      this.categories = result.data;
+    } catch (err) {
+      this.message = "เกิดข้อผิดพลาด: " + err.message;
+    }
   },
   methods: {
     onFileChange(e) {
@@ -58,9 +80,10 @@ export default {
         formData.append("description", this.product.description);
         formData.append("price", this.product.price);
         formData.append("stock", this.product.stock);
+        formData.append("category_id", this.product.category_id);
         formData.append("image", this.product.image);
 
-        const res = await fetch("http://localhost/project_41970137_week3/php_api/add_product.php", {
+        const res = await fetch("http://localhost/project_MKshop/php_api/add_product.php", {
           method: "POST",
           body: formData, // ❌ ห้ามใส่ Content-Type เดี๋ยว browser จะจัดการเอง
         });
@@ -70,7 +93,7 @@ export default {
 
         if (data.success) {
           // ✅ เคลียร์ข้อมูล
-          this.product = { product_name: "", description: "", price: "", stock: "", image: null };
+          this.product = { product_name: "", description: "", price: "", stock: "", category_id: "", image: null };
           this.$refs.fileInput.value = "";
         }
       } catch (err) {

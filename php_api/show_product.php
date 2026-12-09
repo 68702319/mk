@@ -9,7 +9,10 @@ try {
 
     if ($method == 'GET') {
         // ดึงข้อมูลลูกค้าทั้งหมด
-        $stmt = $conn->prepare("SELECT * FROM products");
+        $stmt = $conn->prepare("SELECT products.*, categories.category_name
+                                FROM products
+                                LEFT JOIN categories ON products.category_id = categories.category_id
+                                ORDER BY products.product_id ASC");
         $stmt->execute();
         $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
         echo json_encode(["success" => true, "data" => $data]);

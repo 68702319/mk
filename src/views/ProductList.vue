@@ -13,26 +13,50 @@
       </select>
     </div>
 
+    <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
+      <button
+        v-for="category in categories"
+        :key="category.category_id"
+        class="btn btn-sm"
+        :class="selectedCategory === Number(category.category_id) ? 'btn-primary' : 'btn-outline-primary'"
+        @click="selectedCategory = Number(category.category_id)"
+      >
+        {{ category.category_name }}
+      </button>
+      <button
+        class="btn btn-sm"
+        :class="selectedCategory === null ? 'btn-success' : 'btn-outline-success'"
+        @click="selectedCategory = null"
+      >
+        ทั้งหมด
+      </button>
+    </div>
+
     <!-- แสดงสินค้า -->
-    <div class="row">
-      <div class="col-md-3" v-for="product in products" :key="product.product_id">
-        <div class="card shadow-sm mb-4">
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+      <div class="col" v-for="product in filteredProducts" :key="product.product_id">
+        <div class="card shadow-sm h-100">
           <img
-            :src="'http://localhost/project_MK/php_api/uploads/' + product.image"
-            class="card-img-top"
-            height="200"
+            v-if="product.image"
+            :src="'http://localhost/project_MKshop/php_api/uploads/' + product.image"
+            class="card-img-top menu-product-image"
             :alt="product.product_name"
           />
-          <div class="card-body text-center">
-            <h5 class="card-title">{{ product.product_name }}</h5>
-            <p class="card-text">{{ product.price }} บาท</p>
-            <button class="btn btn-success" @click="addToCart(product)">
+          <div class="card-body d-flex flex-column text-center p-2">
+            <h6 class="card-title mb-1">{{ product.product_name }}</h6>
+            <p class="card-text small mb-2">{{ product.price }} บาท</p>
+            <button class="btn btn-success btn-sm mt-auto" @click="addToCart(product)">
               สั่งซื้อ
             </button>
           </div>
         </div>
       </div>
     </div>
+    <p v-if="!loading && filteredProducts.length === 0" class="text-center text-muted mt-3">
+      ไม่พบสินค้าในหมวดหมู่นี้
+    </p>
+    <div v-if="loading" class="text-center text-muted">กำลังโหลดสินค้า...</div>
+    <div v-if="error" class="alert alert-danger">{{ error }}</div>
 
     <!-- แสดงตะกร้าสินค้า -->
     <div class="mt-5">
@@ -107,7 +131,9 @@ export default {
   name: "ProductList",
   setup() {
     const products = ref([]); // เก็บข้อมูลสินค้า
+    const categories = ref([]);
     const cart = ref([]); // เก็บรายการในตะกร้า
+    const selectedCategory = ref(null);
     const selectedTable = ref(""); // โต๊ะที่เลือก
     const tables = [1, 2, 3, 4, 5]; // ตัวเลือกโต๊ะ
     const loading = ref(true);
@@ -117,8 +143,11 @@ export default {
     const fetchProducts = async () => {
       try {
         const response = await fetch(
-          "http://localhost/project_MK/php_api/show_product.php"
+          "http://localhost/project_MKshop/php_api/show_product.php"
         );
+        if (!response.ok) {
+          throw new Error("ไม่สามารถโหลดสินค้าได้");
+        }
         const result = await response.json();
         if (result.success) {
           products.value = result.data;
@@ -131,6 +160,29 @@ export default {
         loading.value = false;
       }
     };
+
+    const fetchCategories = async () => {
+      try {
+        const response = await fetch(
+          "http://localhost/project_MKshop/php_api/show_categories.php"
+        );
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "ไม่สามารถโหลดหมวดหมู่สินค้าได้");
+        }
+        categories.value = result.data;
+      } catch (err) {
+        error.value = err.message;
+      }
+    };
+
+    const filteredProducts = computed(() =>
+      selectedCategory.value === null
+        ? products.value.filter((product) => product.category_id !== null)
+        : products.value.filter(
+            (product) => Number(product.category_id) === selectedCategory.value
+          )
+    );
 
     // ✅ เพิ่มสินค้าเข้าตะกร้า
     const addToCart = (product) => {
@@ -216,7 +268,7 @@ const submitOrder = async () => {
 
   try {
     const response = await fetch(
-      "http://localhost/project_MK/php_api/order.php",
+      "http://localhost/project_MKshop/php_api/order.php",
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -239,10 +291,16 @@ const submitOrder = async () => {
 
 
     // โหลดข้อมูลสินค้าทันทีเมื่อหน้าเริ่มต้น
-    onMounted(fetchProducts);
+    onMounted(() => {
+      fetchProducts();
+      fetchCategories();
+    });
 
     return {
       products,
+      categories,
+      selectedCategory,
+      filteredProducts,
       cart,
       selectedTable,
       tables,
@@ -258,3 +316,10 @@ const submitOrder = async () => {
   },
 };
 </script>
+
+<style scoped>
+.menu-product-image {
+  height: 140px;
+  object-fit: cover;
+}
+</style>

@@ -9,6 +9,23 @@ try {
         $description  = $_POST["description"];
         $price        = $_POST["price"];
         $stock        = $_POST["stock"];
+        $category_id  = filter_var($_POST["category_id"] ?? null, FILTER_VALIDATE_INT);
+
+        if (!$category_id) {
+            http_response_code(400);
+            $response["message"] = "กรุณาเลือกหมวดหมู่สินค้า";
+            echo json_encode($response);
+            exit;
+        }
+
+        $categoryStmt = $conn->prepare("SELECT 1 FROM categories WHERE category_id = ?");
+        $categoryStmt->execute([$category_id]);
+        if (!$categoryStmt->fetchColumn()) {
+            http_response_code(400);
+            $response["message"] = "ไม่พบหมวดหมู่สินค้าที่เลือก";
+            echo json_encode($response);
+            exit;
+        }
 
         // ตรวจสอบว่ามีไฟล์ส่งมาหรือไม่
         if (isset($_FILES["image"]) && $_FILES["image"]["error"] === UPLOAD_ERR_OK) {
@@ -22,8 +39,8 @@ try {
 
             if (move_uploaded_file($_FILES["image"]["tmp_name"], $target_file)) {
                 // บันทึกข่้อมูลลงฐานข้อมูล
-                $stmt = $conn->prepare("INSERT INTO Products (product_name, description, price, stock, image) VALUES (?, ?, ?, ?, ?)");
-                $stmt->execute([$product_name, $description, $price, $stock, $filename]);
+                $stmt = $conn->prepare("INSERT INTO Products (product_name, description, price, stock, image, category_id) VALUES (?, ?, ?, ?, ?, ?)");
+                $stmt->execute([$product_name, $description, $price, $stock, $filename, $category_id]);
 
                 $response["success"] = true;
                 $response["message"] = "บันทึกสินค้าเรียบร้อยแล้ว";
